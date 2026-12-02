@@ -33,6 +33,15 @@ class BuiltinAppManager(BaseModel):
         """根据传递的id获取内置工具信息"""
         return self.builtin_app_map.get(builtin_app_id, None)
 
+    def get_builtin_app_icon_path(self, builtin_app_id: str) -> Path | None:
+        """根据内置应用id获取本地图标文件路径，图标存放在builtin_apps/_asset/{id}.{ext}"""
+        asset_path = Path(__file__).resolve().parent / "builtin_apps" / "_asset"
+        for ext in (".svg", ".png", ".jpg", ".jpeg", ".webp"):
+            icon_path = asset_path / f"{builtin_app_id}{ext}"
+            if icon_path.is_file():
+                return icon_path
+        return None
+
     def get_builtin_apps(self) -> list[BuiltinAppEntity]:
         """获取内置应用实体列表信息"""
         return [builtin_app_entity for builtin_app_entity in self.builtin_app_map.values()]

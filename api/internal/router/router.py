@@ -340,6 +340,11 @@ class Router:
         # 11.内置应用模块
         bp.add_url_rule("/builtin-apps/categories", view_func=self.builtin_app_handler.get_builtin_app_categories)
         bp.add_url_rule("/builtin-apps", view_func=self.builtin_app_handler.get_builtin_apps)
+        # 图标接口不加鉴权：前端<img src>无法携带Authorization头
+        bp.add_url_rule(
+            "/builtin-apps/<string:builtin_app_id>/icon",
+            view_func=self.builtin_app_handler.get_builtin_app_icon
+        )
         bp.add_url_rule(
             "/builtin-apps/add-builtin-app-to-space",
             methods=["POST"],

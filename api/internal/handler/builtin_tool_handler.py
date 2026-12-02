@@ -34,9 +34,13 @@ class BuiltinToolHandler:
         provider_tools = self.builtin_tool_service.get_provider_tool(provider_name, tool_name)
         return success_json(provider_tools)
 
-    @login_required
     def get_provider_icon(self, provider_name: str):
-        """根据提供商名称获取icon图标流信息"""
+        """根据提供商名称获取icon图标流信息
+
+        注意：此接口不能加@login_required，前端通过<img src>加载图片时
+        无法携带Authorization请求头，加鉴权会导致所有图标401加载失败。
+        图标仅是提供商logo，公开访问无安全风险。
+        """
         icon, mimetype = self.builtin_tool_service.get_provider_icon(provider_name)
         return send_file(io.BytesIO(icon), mimetype)
 

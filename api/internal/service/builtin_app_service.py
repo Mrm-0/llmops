@@ -5,6 +5,7 @@
 @Author   :314907015@qq.com
 @File     :builtin_app_service.py
 """
+import mimetypes
 from dataclasses import dataclass
 
 from injector import inject
@@ -34,6 +35,16 @@ class BuiltinAppService(BaseService):
     def get_builtin_apps(self) -> list[BuiltinAppEntity]:
         """获取所有内置应用实体信息列表"""
         return self.builtin_app_manager.get_builtin_apps()
+
+    def get_builtin_app_icon(self, builtin_app_id: str) -> tuple[bytes, str] | None:
+        """根据内置应用id获取本地图标的字节流与mimetype，图标不存在时返回None"""
+        icon_path = self.builtin_app_manager.get_builtin_app_icon_path(builtin_app_id)
+        if icon_path is None:
+            return None
+
+        mimetype, _ = mimetypes.guess_type(icon_path)
+        with open(icon_path, "rb") as f:
+            return f.read(), mimetype or "application/octet-stream"
 
     def add_builtin_app_to_space(self, builtin_app_id: str, account: Account) -> App:
         """将指定的内置应用添加到个人空间下"""
