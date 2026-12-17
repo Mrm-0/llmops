@@ -19,7 +19,6 @@ from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import ChatPromptTemplate
 from langchain_core.runnables import RunnableParallel
 from langchain_deepseek import ChatDeepSeek
-from redis import Redis
 from sqlalchemy import func, desc
 from sqlalchemy.orm import joinedload
 from werkzeug.datastructures import FileStorage
@@ -78,7 +77,6 @@ from .retrieval_service import RetrievalService
 class AppService(BaseService):
     """应用服务逻辑"""
     db: SQLAlchemy
-    redis_client: Redis
     cos_service: CosService
     api_provider_manager: ApiProviderManager
     builtin_provider_manager: BuiltinProviderManager

@@ -15,7 +15,7 @@ from typing import Any
 from uuid import UUID
 
 from langchain_core.documents import Document
-from pydantic import BaseModel
+from pydantic import AnyUrl, BaseModel
 
 
 def dynamic_import(module_name: str, symbol_name: str):
@@ -69,7 +69,11 @@ def convert_model_to_dict(obj: Any, *args, **kwargs):
             obj_dict[key] = convert_model_to_dict(value, *args, **kwargs)
         return obj_dict
 
-    # 3.如果是 UUID 类型，转换为字符串
+    # 3.如果是 Pydantic 的 URL 类型(HttpUrl/AnyUrl)，转换为字符串，避免序列化到JSON列时报错
+    elif isinstance(obj, AnyUrl):
+        return str(obj)
+
+    # 4.如果是 UUID 类型，转换为字符串
     elif isinstance(obj, UUID):
         return str(obj)
 

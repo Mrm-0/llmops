@@ -1,5 +1,8 @@
-@import 'markdown.css';
+/* 级联层顺序：预检 < Arco 组件默认样式 < Tailwind 工具类 */
+@layer theme, base, vendor, components, utilities;
 
+@import 'markdown.css';
+@import '@arco-design/web-vue/dist/arco.css' layer(vendor);
 @import 'tailwindcss';
 
 @layer base {

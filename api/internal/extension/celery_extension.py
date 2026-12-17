@@ -5,9 +5,6 @@
 @Author   :314907015@qq.com
 @File     :celery_extension.py
 """
-import dotenv
-dotenv.load_dotenv()
-
 from celery import Task, Celery
 from flask import Flask
 
