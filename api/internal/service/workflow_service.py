@@ -6,6 +6,7 @@
 @File     :workflow_service.py
 """
 import json
+import logging
 import time
 import uuid
 from dataclasses import dataclass
@@ -305,12 +306,18 @@ class WorkflowService(BaseService):
                 self.update(workflow, **{
                     "is_debug_passed": True,
                 })
-            except Exception:
+            except Exception as e:
+                logging.exception("调试工作流发生异常，工作流ID: %(workflow_id)s", {"workflow_id": workflow.id})
+                error_message = getattr(e, "message", None) or str(e) or "工作流运行失败"
                 self.update(workflow_result, **{
                     "status": WorkflowResultStatus.FAILED,
                     "state": node_results,
                     "latency": (time.perf_counter() - start_at)
                 })
+                self.update(workflow, **{
+                    "is_debug_passed": False,
+                })
+                yield f"event: error\ndata: {json.dumps({'message': error_message}, ensure_ascii=False)}\n\n"
 
         return handle_stream()
 
@@ -322,8 +329,6 @@ class WorkflowService(BaseService):
         # 2.校验工作流是否调试通过
         if workflow.is_debug_passed is False:
             raise FailException("该工作流未调试通过，请调试通过后发布")
-        if workflow.status == WorkflowStatus.PUBLISHED:
-            raise FailException("该工作流已发布，无需重复发布")
 
         # 3.使用WorkflowConfig二次校验，如果校验失败则不发布
         try:
@@ -340,7 +345,7 @@ class WorkflowService(BaseService):
             })
             raise ValidateErrorException("工作流配置校验失败，请核实后重试")
 
-        # 4.更新工作流的发布状态
+        # 4.更新工作流的发布状态（已发布的工作流再次发布会覆盖正式图配置，即“更新发布”）
         self.update(workflow, **{
             "graph": workflow.draft_graph,
             "status": WorkflowStatus.PUBLISHED,

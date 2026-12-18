@@ -337,6 +337,22 @@ onConnect((connection) => {
   })
 })
 
+// 发布/更新发布工作流，结束后刷新工作流信息（发布后is_debug_passed会被重置为false）
+const onPublishWorkflow = async (workflow_id: string) => {
+  try {
+    await handlePublishWorkflow(workflow_id)
+  } catch {
+    // 错误信息已由请求拦截器统一提示
+  } finally {
+    await loadWorkflow(workflow_id)
+  }
+}
+
+// 调试结束后的回调函数：重新加载工作流信息，刷新is_debug_passed/status等状态
+const onDebugEnd = () => {
+  loadWorkflow(String(route.params?.workflow_id ?? ''))
+}
+
 // 工作流面板点击hooks
 onPaneClick(() => {
   isDebug.value = false
@@ -443,7 +459,7 @@ onMounted(async () => {
               :loading="publishWorkflowLoading"
               class="!rounded-tl-lg !rounded-bl-lg"
               type="primary"
-              @click="() => handlePublishWorkflow(String(workflow.id))"
+              @click="() => onPublishWorkflow(String(workflow.id))"
             >
               更新发布
             </a-button>
@@ -709,6 +725,7 @@ onMounted(async () => {
         <debug-modal
           v-model:visible="isDebug"
           :workflow_id="String(route.params?.workflow_id ?? '')"
+          @debug-end="onDebugEnd"
         />
         <!-- 节点信息容器 -->
         <start-node-info

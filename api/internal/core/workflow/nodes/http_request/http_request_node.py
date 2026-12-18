@@ -52,13 +52,14 @@ class HttpRequestNode(BaseNode):
             HttpRequestMethod.OPTIONS: requests.options,
         }
 
-        # 4.根据传递的method+url发起请求
+        # 4.根据传递的method+url发起请求（设置timeout避免外部接口无响应时工作流被无限阻塞）
         request_method = request_methods[self.node_data.method]
         if self.node_data.method == HttpRequestMethod.GET:
             response = request_method(
                 self.node_data.url,
                 headers=inputs_dict[HttpRequestInputType.HEADERS],
                 params=inputs_dict[HttpRequestInputType.PARAMS],
+                timeout=30,
             )
         else:
             # 5.其他请求方法需携带body参数
@@ -67,6 +68,7 @@ class HttpRequestNode(BaseNode):
                 headers=inputs_dict[HttpRequestInputType.HEADERS],
                 params=inputs_dict[HttpRequestInputType.PARAMS],
                 data=inputs_dict[HttpRequestInputType.BODY],
+                timeout=30,
             )
 
         # 6.获取响应文本和状态码

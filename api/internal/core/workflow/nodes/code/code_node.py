@@ -104,5 +104,9 @@ class CodeNode(BaseNode):
                 return local_vars["main"](*args, **kwargs)
             else:
                 raise FailException("main函数必须是一个可调用的函数")
-        except Exception as _:
-            raise FailException("Python代码执行出错")
+        except FailException:
+            # 10.代码校验/执行过程中主动抛出的业务异常，保留原始错误信息以便调试定位
+            raise
+        except Exception as e:
+            # 11.其他异常补充异常类型与具体信息，避免所有错误都只提示“Python代码执行出错”
+            raise FailException(f"Python代码执行出错：{type(e).__name__}: {e}")

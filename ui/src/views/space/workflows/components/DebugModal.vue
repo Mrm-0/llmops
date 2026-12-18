@@ -9,7 +9,7 @@ const props = defineProps({
   visible: { type: Boolean, required: true, default: false },
   workflow_id: { type: String, required: true, default: '' }
 })
-const emits = defineEmits(['update:visible'])
+const emits = defineEmits(['update:visible', 'debug-end'])
 const { nodes } = useVueFlow()
 const form = ref<Record<string, any>>({})
 const nodeResults = ref<Record<string, any>[]>([])
@@ -69,9 +69,21 @@ const onSubmit = async ({ errors }: { errors: Record<string, ValidatedError> | u
   activatedTab.value = 'output'
 
   // 6.4 调用hooks发起请求
-  await handleDebugWorkflow(props.workflow_id, form.value, (event_response) => {
-    nodeResults.value.push(event_response?.data)
-  })
+  try {
+    await handleDebugWorkflow(props.workflow_id, form.value, (event_response) => {
+      // 6.5 如果事件类型为error，说明节点执行异常，记录错误信息展示给用户
+      if (event_response?.event === 'error') {
+        debugWorkflowError.value = event_response?.data?.message || '工作流运行失败'
+        return
+      }
+
+      // 6.6 其他事件则为节点运行结果
+      nodeResults.value.push(event_response?.data)
+    })
+  } finally {
+    // 6.7 调试结束后通知父组件刷新工作流信息（is_debug_passed等字段）
+    emits('debug-end')
+  }
 }
 
 // 7.监听调试模态窗的显示或隐藏
