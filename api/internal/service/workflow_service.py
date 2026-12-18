@@ -309,9 +309,13 @@ class WorkflowService(BaseService):
                     "state": node_results,
                     "latency": (time.perf_counter() - start_at),
                 })
-                self.update(workflow, **{
-                    "is_debug_passed": True,
-                })
+                # 流式响应迭代前Flask-SQLAlchemy会重建会话，请求处理阶段查询的workflow对象已detached，
+                # 直接update不会写入数据库，因此需在当前会话中重新查询后再更新is_debug_passed
+                current_workflow = self.get(Workflow, workflow_id)
+                if current_workflow is not None:
+                    self.update(current_workflow, **{
+                        "is_debug_passed": True,
+                    })
             except Exception as e:
                 logging.exception("调试工作流发生异常，工作流ID: %(workflow_id)s", {"workflow_id": workflow.id})
                 error_message = getattr(e, "message", None) or str(e) or "工作流运行失败"
@@ -320,9 +324,11 @@ class WorkflowService(BaseService):
                     "state": node_results,
                     "latency": (time.perf_counter() - start_at)
                 })
-                self.update(workflow, **{
-                    "is_debug_passed": False,
-                })
+                current_workflow = self.get(Workflow, workflow_id)
+                if current_workflow is not None:
+                    self.update(current_workflow, **{
+                        "is_debug_passed": False,
+                    })
                 yield f"event: error\ndata: {json.dumps({'message': error_message}, ensure_ascii=False)}\n\n"
 
         return handle_stream()
