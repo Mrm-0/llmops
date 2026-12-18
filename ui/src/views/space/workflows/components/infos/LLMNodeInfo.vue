@@ -22,6 +22,28 @@ const emits = defineEmits(['update:visible', 'updateNode'])
 const { nodes, edges } = useVueFlow()
 const form = ref<Record<string, any>>({})
 
+// 默认可用模型配置（兜底，需与后端providers中的模型保持一致）
+const DEFAULT_MODEL_CONFIG = {
+  provider: 'deepseek',
+  model: 'deepseek-flash',
+  parameters: {
+    temperature: 0.5,
+    top_p: 0.85,
+    presence_penalty: 0.2,
+    frequency_penalty: 0.2,
+    max_tokens: 8192
+  }
+}
+
+// 归一化模型配置，兼容后端返回的language_model_config与前端保存的model_config
+const normalizeModelConfig = (modelConfig?: Record<string, any>) => {
+  return {
+    provider: modelConfig?.provider || DEFAULT_MODEL_CONFIG.provider,
+    model: modelConfig?.model || DEFAULT_MODEL_CONFIG.model,
+    parameters: cloneDeep(modelConfig?.parameters ?? DEFAULT_MODEL_CONFIG.parameters)
+  }
+}
+
 // 2.定义节点可引用的变量选项
 const inputRefOptions = computed(() => {
   return getReferencedVariables(cloneDeep(nodes.value), cloneDeep(edges.value), props.node.id)
@@ -87,7 +109,9 @@ watch(
       title: newNode.data.title,
       description: newNode.data.description,
       prompt: newNode.data.prompt,
-      model_config: newNode.data.language_model_config,
+      model_config: normalizeModelConfig(
+        newNode.data.model_config ?? newNode.data.language_model_config
+      ),
       inputs: cloneInputs.map((input: any) => {
         // 5.1 计算引用的变量值信息
         const ref =

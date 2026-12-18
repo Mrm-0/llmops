@@ -1,7 +1,8 @@
 <script lang="ts" setup>
 import { computed, onMounted, ref, watch } from 'vue'
+import { cloneDeep } from 'lodash'
 import { apiPrefix } from '@/config'
-import { useGetLanguageModel, useGetLanguageModels } from '@/hooks/use-language-model'
+import { useGetLanguageModels } from '@/hooks/use-language-model'
 import { useUpdateDraftAppConfig } from '@/hooks/use-app'
 
 // 1.定义自定义组件所需数据
@@ -19,11 +20,10 @@ const props = defineProps({
 const emits = defineEmits(['update:model_config'])
 const form = ref<any>({})
 const {
-  loading: getLanguageModelLoading,
-  language_model,
-  loadLanguageModel
-} = useGetLanguageModel()
-const { language_models, loadLanguageModels } = useGetLanguageModels()
+  loading: languageModelsLoading,
+  language_models,
+  loadLanguageModels
+} = useGetLanguageModels()
 const { handleUpdateDraftAppConfig } = useUpdateDraftAppConfig()
 const modelOptions = computed(() => {
   return language_models.value.map((language_model) => {
@@ -40,37 +40,84 @@ const modelOptions = computed(() => {
   })
 })
 
-// 2.定义选择模型处理器
-const changeModel = (value: any): any => {
-  // 2.1 使用/拆分出提供商+模型名字
-  const [provider_name, model_name] = value.split('/')
+// 2.根据提供商+模型名从模型列表中查找模型实体
+//   模型列表接口已携带完整的parameters参数定义，无需再单独请求模型详情接口，
+//   避免历史遗留的无效模型（如已下线的deepseek-chat/gpt-4o-mini）触发not_found导致前端跳转404页面
+const findModelEntity = (provider_name?: string, model_name?: string) => {
+  const provider = language_models.value.find((item) => item.name === provider_name)
+  return provider?.models?.find((item) => item.model_name === model_name)
+}
 
-  // 2.2 发起请求获取模型详情
-  loadLanguageModel(provider_name, model_name).then(() => {
-    // 2.3 重新赋值parameters
-    form.value.parameters = language_model.value.parameters.reduce(
-      (acc: Record<string, any>, parameter: Record<string, any>) => {
-        acc[parameter.name] = parameter.default ?? null
-        return acc
-      },
-      {} as Record<string, any>
-    )
+// 3.根据模型实体构建默认参数值
+const buildParameters = (model: any) => {
+  return (model?.parameters || []).reduce(
+    (acc: Record<string, any>, parameter: Record<string, any>) => {
+      acc[parameter.name] = parameter.default ?? null
+      return acc
+    },
+    {} as Record<string, any>
+  )
+}
+
+// 4.计算当前选中的模型实体
+const currentModel = computed(() => findModelEntity(form.value.provider, form.value.model))
+
+// 5.校验当前模型是否有效，无效时回退到列表中第一个可用模型并回写
+const syncModelWithOptions = () => {
+  if (!language_models.value.length) return
+
+  const matched = findModelEntity(form.value.provider, form.value.model)
+  if (matched) {
+    if (!form.value.parameters || Object.keys(form.value.parameters).length === 0) {
+      form.value.parameters = buildParameters(matched)
+    }
+    return
+  }
+
+  const firstProvider = language_models.value.find((item) => item.models?.length > 0)
+  const firstModel = firstProvider?.models?.[0]
+  if (!firstProvider || !firstModel) return
+
+  form.value.provider = firstProvider.name
+  form.value.model = firstModel.model_name
+  form.value.selectValue = `${firstProvider.name}/${firstModel.model_name}`
+  form.value.parameters = buildParameters(firstModel)
+  emits('update:model_config', {
+    provider: firstProvider.name,
+    model: firstModel.model_name,
+    parameters: cloneDeep(form.value.parameters)
   })
 }
 
-// 3.触发器隐藏处理器，提交数据进行更新
-const hideModelTrigger = () => {
-  // 3.1 处理表单数据
-  const [provider_name, model_name] = form.value.selectValue.split('/')
+// 6.定义选择模型处理器
+const changeModel = (value: any): any => {
+  // 6.1 使用/拆分出提供商+模型名字
+  const [provider_name, model_name] = String(value || '').split('/')
 
-  // 3.2 提取表单模型配置
+  // 6.2 更新表单中的提供商+模型名
+  form.value.provider = provider_name
+  form.value.model = model_name
+
+  // 6.3 根据新模型重新赋值parameters
+  const model = findModelEntity(provider_name, model_name)
+  if (model) {
+    form.value.parameters = buildParameters(model)
+  }
+}
+
+// 7.触发器隐藏处理器，提交数据进行更新
+const hideModelTrigger = () => {
+  // 7.1 校验模型信息是否存在
+  if (!form.value.provider || !form.value.model) return
+
+  // 7.2 提取表单模型配置
   const model_config = {
-    provider: provider_name,
-    model: model_name,
-    parameters: form.value.parameters
+    provider: form.value.provider,
+    model: form.value.model,
+    parameters: cloneDeep(form.value.parameters || {})
   }
 
-  // 3.3 提交应用草稿配置更新
+  // 7.3 提交应用草稿配置更新
   handleUpdateDraftAppConfig(props.app_id, {
     model_config: model_config,
     dialog_round: form.value.dialog_round
@@ -81,13 +128,14 @@ watch(
   () => props.model_config,
   (newValue) => {
     // 1.完成表单数据初始化
-    form.value['selectValue'] = `${newValue?.provider}/${newValue.model}`
+    form.value['selectValue'] =
+      newValue?.provider && newValue?.model ? `${newValue.provider}/${newValue.model}` : ''
     form.value['provider'] = newValue?.provider
     form.value['model'] = newValue?.model
-    form.value['parameters'] = newValue?.parameters
+    form.value['parameters'] = cloneDeep(newValue?.parameters || {})
 
-    // 2.请求语言模型详情API接口
-    newValue?.provider && loadLanguageModel(String(newValue?.provider), String(newValue?.model))
+    // 2.如果模型列表已加载则校验当前模型是否有效
+    syncModelWithOptions()
   },
   { immediate: true }
 )
@@ -100,8 +148,9 @@ watch(
   { immediate: true }
 )
 
-onMounted(() => {
-  loadLanguageModels()
+onMounted(async () => {
+  await loadLanguageModels()
+  syncModelWithOptions()
 })
 </script>
 
@@ -165,9 +214,9 @@ onMounted(() => {
         </div>
         <!-- 参数列表 -->
         <div class="text-gray-700 mb-2">参数</div>
-        <a-spin :loading="getLanguageModelLoading" class="w-full">
+        <a-spin :loading="languageModelsLoading" class="w-full">
           <div
-            v-for="parameter in language_model?.parameters"
+            v-for="parameter in currentModel?.parameters"
             :key="parameter.name"
             class="flex items-center gap-2 h-8 mb-4"
           >

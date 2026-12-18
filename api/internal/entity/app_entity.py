@@ -33,7 +33,7 @@ class AppConfigType(str, Enum):
 DEFAULT_APP_CONFIG = {
     "model_config": {
         "provider": "deepseek",
-        "model": "deepseek-chat",
+        "model": "deepseek-flash",
         "parameters": {
             "temperature": 0.5,
             "top_p": 0.85,

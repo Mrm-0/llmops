@@ -72,8 +72,8 @@ const NODE_DATA_MAP: Record<string, any> = {
     description: '调用大语言模型，根据输入参数和提示词生成回复。',
     prompt: '',
     model_config: {
-      provider: 'openai',
-      model: 'gpt-4o-mini',
+      provider: 'deepseek',
+      model: 'deepseek-flash',
       parameters: {
         frequency_penalty: 0.2,
         max_tokens: 8192,
@@ -286,6 +286,11 @@ const onUpdateNode = (node_data: Record<string, any>) => {
     nodes.value[idx].data = {
       ...nodes.value[idx].data,
       ...node_data
+    }
+
+    // 节点数据统一使用model_config字段，清理后端历史返回的language_model_config，避免两套字段并存
+    if (node_data.model_config) {
+      delete nodes.value[idx].data.language_model_config
     }
   }
 

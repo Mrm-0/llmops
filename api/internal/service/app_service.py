@@ -722,17 +722,24 @@ class AppService(BaseService):
             if set(model_config.keys()) != {"provider", "model", "parameters"}:
                 raise ValidateErrorException("模型键配置格式错误，请核实后重试")
 
-            # 3.3 判断模型提供者信息是否正确
+            # 3.3 判断模型提供者信息是否正确（get_provider内部找不到时会抛出NotFoundException，
+            #     这里捕获后统一转为ValidateErrorException，避免保存配置时前端收到not_found直接跳转404页面）
             if not model_config["provider"] or not isinstance(model_config["provider"], str):
                 raise ValidateErrorException("模型服务提供商类型必须为字符串")
-            provider = self.language_model_manager.get_provider(model_config["provider"])
+            try:
+                provider = self.language_model_manager.get_provider(model_config["provider"])
+            except NotFoundException:
+                provider = None
             if not provider:
                 raise ValidateErrorException("该模型服务提供商不存在，请核实后重试")
 
             # 3.4 判断模型信息是否正确
             if not model_config["model"] or not isinstance(model_config["model"], str):
                 raise ValidateErrorException("模型名字必须是否字符串")
-            model_entity = provider.get_model_entity(model_config["model"])
+            try:
+                model_entity = provider.get_model_entity(model_config["model"])
+            except NotFoundException:
+                model_entity = None
             if not model_entity:
                 raise ValidateErrorException("该服务提供商下不存在该模型，请核实后重试")
 
