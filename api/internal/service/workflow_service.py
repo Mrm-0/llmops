@@ -142,10 +142,16 @@ class WorkflowService(BaseService):
         # 2.校验传递的草稿图配置，因为有可能边有可能还未建立，所以需要校验关联的数据
         validate_draft_graph = self._validate_graph(draft_graph, account)
 
-        # 3.更新工作流草稿图配置，每次修改都将is_debug_passed的值重置为False，该处可以优化对比字典里除position的其他属性
+        # 3.更新工作流草稿图配置；如果除节点坐标外的配置没有变化，则保留is_debug_passed，
+        #   避免调试通过后拖动节点/重复保存导致需要重新调试
+        is_debug_passed = (
+            workflow.is_debug_passed
+            if self._is_graph_config_equal(workflow.draft_graph, validate_draft_graph)
+            else False
+        )
         self.update(workflow, **{
             "draft_graph": validate_draft_graph,
-            "is_debug_passed": False,
+            "is_debug_passed": is_debug_passed,
         })
 
         return workflow
@@ -371,6 +377,28 @@ class WorkflowService(BaseService):
         })
 
         return workflow
+
+    @classmethod
+    def _is_graph_config_equal(cls, old_graph: dict[str, Any], new_graph: dict[str, Any]) -> bool:
+        """对比两个草稿图除节点坐标(position)之外的配置是否一致"""
+        # 1.定义归一化函数，剔除节点坐标并按id排序，避免节点数组顺序不同导致误判
+        def normalize(graph: dict[str, Any]) -> dict[str, Any]:
+            nodes = [
+                {key: value for key, value in node.items() if key != "position"}
+                for node in (graph or {}).get("nodes", [])
+                if isinstance(node, dict)
+            ]
+            edges = [
+                edge for edge in (graph or {}).get("edges", [])
+                if isinstance(edge, dict)
+            ]
+            return {
+                "nodes": sorted(nodes, key=lambda item: str(item.get("id", ""))),
+                "edges": sorted(edges, key=lambda item: str(item.get("id", ""))),
+            }
+
+        # 2.对比归一化后的配置
+        return normalize(old_graph) == normalize(new_graph)
 
     def _validate_graph(self, graph: dict[str, Any], account: Account) -> dict[str, Any]:
         """校验传递的graph信息，涵盖nodes和edges对应的数据，该函数使用相对宽松的校验方式，并且因为是草稿，不需要校验节点与边的关系"""
