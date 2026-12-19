@@ -338,20 +338,20 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="">
+  <div class="min-w-0 w-full overflow-hidden">
     <!-- 历史对话列表 -->
     <div v-if="messages.length > 0"
-         :class="`flex flex-col px-6 ${image_urls.length > 0 ? 'h-[calc(100vh-288px)]' : 'h-[calc(100vh-238px)]'}`">
+         :class="`flex flex-col min-w-0 px-6 ${image_urls.length > 0 ? 'h-[calc(100vh-288px)]' : 'h-[calc(100vh-238px)]'}`">
       <dynamic-scroller
         ref="scroller"
         :items="messages.slice().reverse()"
         :min-item-size="1"
-        class="h-full scrollbar-w-none"
+        class="h-full w-full min-w-0 overflow-x-hidden scrollbar-w-none"
         @scroll="handleScroll"
       >
         <template v-slot="{ item, active }">
           <dynamic-scroller-item :active="active" :data-index="item.id" :item="item">
-            <div class="flex flex-col gap-6 py-6">
+            <div class="flex flex-col gap-6 py-6 min-w-0 w-full">
               <human-message :account="accountStore.account" :image_urls="item.image_urls"
                              :query="item.query" />
               <ai-message
@@ -383,7 +383,7 @@ onUnmounted(() => {
     <!-- 对话列表为空时展示的对话开场白 -->
     <div
       v-else
-      :class="`flex flex-col p-6 gap-2 items-center justify-center ${image_urls.length > 0 ? 'h-[calc(100vh-288px)]' : 'h-[calc(100vh-238px)]'}`"
+      :class="`flex flex-col min-w-0 p-6 gap-2 items-center justify-center ${image_urls.length > 0 ? 'h-[calc(100vh-288px)]' : 'h-[calc(100vh-238px)]'}`"
     >
       <!-- 应用图标与名称 -->
       <div class="flex flex-col items-center gap-2">

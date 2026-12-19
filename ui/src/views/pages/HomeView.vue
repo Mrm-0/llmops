@@ -65,6 +65,13 @@ const restoreScrollPosition = () => {
   scroller.value.$el.scrollTop = scroller.value.$el.scrollHeight - scrollHeight.value
 }
 
+// 3.1 定义滚动到底部函数：先等 DOM 更新（新消息/流式内容渲染完）再滚，
+// 否则虚拟列表高度还没更新，滚动会落在上一条消息位置
+const scrollToBottom = async () => {
+  await nextTick()
+  scroller.value?.scrollToBottom()
+}
+
 // 4.定义滚动函数
 const handleScroll = async (event: UIEvent) => {
   const { scrollTop } = event.target as HTMLElement
@@ -113,6 +120,9 @@ const handleSubmit = async () => {
   const humanImageUrls = image_urls.value
   query.value = ''
   image_urls.value = []
+
+  // 5.5.1 新消息已插入列表，等渲染完成后自动滚到底部，避免每次还要手动下拉
+  await scrollToBottom()
 
   // 5.6 调用hooks发起请求
   await handleAssistantAgentChat(humanQuery, humanImageUrls, (event_response) => {
@@ -189,14 +199,17 @@ const handleSubmit = async () => {
       // 5.16 更新agent_thoughts
       messages.value[0].agent_thoughts = agent_thoughts
 
-      scroller.value.scrollToBottom()
+      scroller.value?.scrollToBottom()
     }
   })
+
+  // 5.6.1 流式结束后（loading 结束、停止按钮消失）再滚一次底部
+  await scrollToBottom()
 
   // 5.7 发起API请求获取建议问题列表
   if (message_id.value) {
     await handleGenerateSuggestedQuestions(message_id.value)
-    setTimeout(() => scroller.value && scroller.value.scrollToBottom(), 100)
+    await scrollToBottom()
   }
 }
 
@@ -290,12 +303,8 @@ const handleStopRecord = async () => {
 // 12.页面DOM加载完毕时初始化数据
 onMounted(async () => {
   await loadAssistantAgentMessages(true)
-  await nextTick(() => {
-    // 确保在视图更新完成后执行滚动操作
-    if (scroller.value) {
-      scroller.value.scrollToBottom()
-    }
-  })
+  // 确保在视图更新完成后执行滚动操作
+  await scrollToBottom()
 })
 </script>
 
@@ -304,8 +313,8 @@ onMounted(async () => {
     :style="{ backgroundImage: `url(${AssistantAgentBackground})` }"
     class="w-full h-full min-h-screen bg-gray-100 bg-cover bg-no-repeat bg-center"
   >
-    <!-- 中间页面信息 -->
-    <div class="w-[600px] h-full min-h-screen mx-auto">
+    <!-- 中间页面信息（max-w 880px：在默认侧边栏右侧留出间距，又比原来的 600px 更宽） -->
+    <div class="w-full max-w-[880px] h-full min-h-screen mx-auto">
       <!-- 历史对话列表 -->
       <div
         v-if="messages.length > 0"

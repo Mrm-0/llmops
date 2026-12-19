@@ -29,7 +29,7 @@ onMounted(async () => {
 
 <template>
   <div class="flex-1 w-full min-h-0 bg-white">
-    <div class="flex-1 grid grid-cols-[26fr_14fr] h-full w-full">
+    <div class="flex-1 grid grid-cols-[minmax(0,1fr)_minmax(600px,42%)] h-full w-full">
       <!-- 左侧应用编排 -->
       <div class="bg-gray-50 flex flex-col h-full">
         <!-- 顶部标题 -->
@@ -59,7 +59,7 @@ onMounted(async () => {
         </div>
       </div>
       <!-- 右侧调试与会话 -->
-      <div class="min-w-[404px]">
+      <div class="min-w-0 h-full overflow-hidden">
         <!-- 头部信息 -->
         <preview-debug-header
           :app_id="String(route.params?.app_id)"

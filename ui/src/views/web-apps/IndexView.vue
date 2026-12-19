@@ -184,6 +184,13 @@ const restoreScrollPosition = () => {
   scroller.value.$el.scrollTop = scroller.value.$el.scrollHeight - scrollHeight.value
 }
 
+// 9.1 定义滚动到底部函数：先等 DOM 更新（新消息/流式内容渲染完）再滚，
+// 否则虚拟列表高度还没更新，滚动会落在上一条消息位置
+const scrollToBottom = async () => {
+  await nextTick()
+  scroller.value?.scrollToBottom()
+}
+
 // 10.定义滚动函数
 const handleScroll = async (event: UIEvent) => {
   const { scrollTop } = event.target as HTMLElement
@@ -234,6 +241,9 @@ const handleSubmit = async () => {
   const humanImageUrls = image_urls.value
   query.value = ''
   image_urls.value = []
+
+  // 11.5.1 新消息已插入列表，等渲染完成后自动滚到底部，避免每次还要手动下拉
+  await scrollToBottom()
 
   // 11.6 调用hooks发起请求
   const req = {
@@ -316,9 +326,12 @@ const handleSubmit = async () => {
       // 11.12 更新agent_thoughts
       messages.value[0].agent_thoughts = agent_thoughts
 
-      scroller.value.scrollToBottom()
+      scrollToBottom()
     }
   })
+
+  // 11.12.1 流式结束后（loading 结束、停止按钮消失）再滚一次底部
+  await scrollToBottom()
 
   // 11.13 消息正常判断结束的情况下，判断是否是新会话
   if (messages.value.length > 0) {
@@ -339,7 +352,7 @@ const handleSubmit = async () => {
     // 11.16 判断是否开启建议问题生成，如果开启了则发起api请求获取数据
     if (web_app.value?.app_config?.suggested_after_answer.enable && message_id.value) {
       handleGenerateSuggestedQuestions(message_id.value)
-      setTimeout(() => scroller.value && scroller.value.scrollToBottom(), 100)
+      setTimeout(() => scrollToBottom(), 100)
     }
 
     // 11.17 判断是否自动播放
@@ -456,12 +469,8 @@ watch(
     } else if (newValue !== '') {
       // 15.3 选择了已有会话，获取对应会话的消息列表
       await loadConversationMessagesWithPage(newValue, true)
-      await nextTick(() => {
-        // 15.4 确保在视图更新完成后执行滚动操作
-        if (scroller.value) {
-          scroller.value.scrollToBottom()
-        }
-      })
+      // 15.4 确保在视图更新完成后执行滚动操作
+      await scrollToBottom()
     }
 
     // 15.5 切换会话时停止播放音频
@@ -626,7 +635,7 @@ onUnmounted(() => {
       <!-- 底部对话消息列表 -->
       <div
         v-if="messages.length > 0"
-        :class="`flex flex-col px-6 w-[600px] mx-auto ${image_urls.length > 0 ? 'h-[calc(100vh-220px)]' : 'h-[calc(100vh-170px)]'}`"
+        :class="`flex flex-col px-6 w-full max-w-[880px] mx-auto ${image_urls.length > 0 ? 'h-[calc(100vh-220px)]' : 'h-[calc(100vh-170px)]'}`"
       >
         <dynamic-scroller
           ref="scroller"
@@ -650,7 +659,7 @@ onUnmounted(() => {
                   :message_id="item.id"
                   :suggested_questions="item.id === message_id ? suggested_questions : []"
                   :total_token_count="item.total_token_count"
-                  message_class="max-w-[513px]"
+                  message_class="max-w-full"
                   @select-suggested-question="handleSubmitQuestion"
                 />
               </div>
@@ -670,7 +679,7 @@ onUnmounted(() => {
       <!-- 对话列表为空时展示的对话开场白 -->
       <div
         v-else
-        :class="`flex flex-col p-6 gap-2 items-center justify-center w-[600px] mx-auto ${image_urls.length > 0 ? 'h-[calc(100%-220px)] min-h-[calc(100vh-220px)]' : 'h-[calc(100%-170px)] min-h-[calc(100vh-170px)]'}`"
+        :class="`flex flex-col p-6 gap-2 items-center justify-center w-full max-w-[880px] mx-auto ${image_urls.length > 0 ? 'h-[calc(100%-220px)] min-h-[calc(100vh-220px)]' : 'h-[calc(100%-170px)] min-h-[calc(100vh-170px)]'}`"
       >
         <!-- 应用图标与名称 -->
         <div class="flex flex-col items-center gap-2">
@@ -699,7 +708,7 @@ onUnmounted(() => {
         </div>
       </div>
       <!-- 对话输入框 -->
-      <div class="w-[600px] mx-auto flex flex-col flex-shrink-0">
+      <div class="w-full max-w-[880px] mx-auto flex flex-col flex-shrink-0">
         <!-- 顶部输入框 -->
         <div class="px-6 flex items-center gap-4">
           <!-- 输入框组件 -->

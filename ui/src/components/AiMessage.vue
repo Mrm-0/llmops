@@ -41,7 +41,7 @@ const compiledMarkdown = computed(() => {
 </script>
 
 <template>
-  <div class="flex gap-2 group">
+  <div class="flex gap-2 group min-w-0 w-full">
     <!-- 左侧图标 -->
     <a-avatar
       v-if="props.app?.icon"
@@ -54,7 +54,7 @@ const compiledMarkdown = computed(() => {
       <icon-apps />
     </a-avatar>
     <!-- 右侧名称与消息 -->
-    <div class="flex-1 flex flex-col items-start gap-2">
+    <div class="flex-1 min-w-0 flex flex-col items-start gap-2">
       <!-- 应用名称 -->
       <div class="text-gray-700 font-bold">{{ props.app?.name }}</div>
       <!-- 推理步骤 -->
@@ -62,13 +62,13 @@ const compiledMarkdown = computed(() => {
       <!-- AI消息 -->
       <div
         v-if="props.loading && props.answer.trim() === ''"
-        :class="`${props.message_class} border border-slate-200 shadow-sm text-gray-700 px-4 py-3 rounded-2xl break-all`"
+        :class="`${props.message_class} w-full max-w-full border border-slate-200 shadow-sm text-gray-700 px-4 py-3 rounded-2xl break-words`"
       >
         <dot-flashing />
       </div>
       <div
         v-else
-        :class="`${props.message_class} ai-markdown markdown-body border border-slate-200 shadow-sm text-gray-700 px-4 py-3 rounded-2xl break-all`"
+        :class="`${props.message_class} ai-markdown markdown-body w-full max-w-full border border-slate-200 shadow-sm text-gray-700 px-4 py-3 rounded-2xl break-words`"
         v-html="compiledMarkdown"
       ></div>
       <!-- 消息展示与操作 -->
@@ -173,5 +173,37 @@ const compiledMarkdown = computed(() => {
 }
 .ai-markdown.markdown-body a {
   color: #2563eb;
+}
+/* 富文本不撑破气泡：表格/代码块在气泡内部横向滚动，图片等比缩放 */
+.ai-markdown.markdown-body {
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+.ai-markdown.markdown-body table {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+}
+.ai-markdown.markdown-body table th,
+.ai-markdown.markdown-body table td {
+  white-space: normal;
+  word-break: break-word;
+}
+.ai-markdown.markdown-body pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+.ai-markdown.markdown-body code {
+  overflow-wrap: anywhere;
+}
+.ai-markdown.markdown-body img,
+.ai-markdown.markdown-body svg,
+.ai-markdown.markdown-body video {
+  max-width: 100%;
+  height: auto;
 }
 </style>

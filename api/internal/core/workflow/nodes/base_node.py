@@ -6,7 +6,6 @@
 @File     :base_node.py
 """
 from abc import ABC
-from typing import Any, ClassVar
 
 from langchain_core.runnables import RunnableSerializable
 
